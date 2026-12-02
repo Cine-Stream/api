@@ -8,8 +8,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -36,7 +34,9 @@ public class ArquivoS3Controller {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public ResponseEntity<ArquivoS3Response> enviar(@RequestPart("arquivo") MultipartFile arquivo) {
-        exigirConfigurado();
+        if (!armazenamento.estaConfigurado()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Armazenamento S3 nao configurado.");
+        }
         if (arquivo == null || arquivo.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Envie um arquivo no campo 'arquivo'.");
         }
@@ -57,24 +57,6 @@ public class ArquivoS3Controller {
         armazenamento.enviar(chave, conteudo, tipo);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new ArquivoS3Response(chave, tipo, conteudo.length));
-    }
-
-    @Operation(summary = "Remove um arquivo do bucket S3")
-    @DeleteMapping("/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void remover(@PathVariable UUID id) {
-        exigirConfigurado();
-        armazenamento.removerArquivo(chave(id));
-    }
-
-    private String chave(UUID id) {
-        return PREFIXO + id;
-    }
-
-    private void exigirConfigurado() {
-        if (!armazenamento.estaConfigurado()) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Armazenamento S3 nao configurado.");
-        }
     }
 
 }
