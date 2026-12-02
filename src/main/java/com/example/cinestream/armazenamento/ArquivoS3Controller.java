@@ -4,13 +4,11 @@ import java.io.IOException;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ContentDisposition;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -67,29 +65,6 @@ public class ArquivoS3Controller {
     public void remover(@PathVariable UUID id) {
         exigirConfigurado();
         armazenamento.removerArquivo(chave(id));
-    }
-
-    @Operation(summary = "Baixa um arquivo do bucket S3")
-    @GetMapping("/{id}")
-    public ResponseEntity<byte[]> baixar(@PathVariable UUID id) {
-        exigirConfigurado();
-        ArmazenamentoS3Service.ArquivoS3 arquivo = armazenamento.baixar(chave(id));
-        return ResponseEntity.ok()
-                .contentType(tipoSeguro(arquivo.contentType()))
-                .contentLength(arquivo.conteudo().length)
-                .header("Content-Disposition", ContentDisposition.attachment()
-                        .filename(id.toString())
-                        .build().toString())
-                .header("X-Content-Type-Options", "nosniff")
-                .body(arquivo.conteudo());
-    }
-
-    private MediaType tipoSeguro(String valor) {
-        try {
-            return StringUtils.hasText(valor) ? MediaType.parseMediaType(valor) : MediaType.APPLICATION_OCTET_STREAM;
-        } catch (IllegalArgumentException exception) {
-            return MediaType.APPLICATION_OCTET_STREAM;
-        }
     }
 
     private String chave(UUID id) {
