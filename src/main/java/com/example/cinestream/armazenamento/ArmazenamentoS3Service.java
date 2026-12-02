@@ -66,6 +66,36 @@ public class ArmazenamentoS3Service {
         }
     }
 
+    public void removerArquivo(String chave) {
+        try {
+            s3Client.headObject(software.amazon.awssdk.services.s3.model.HeadObjectRequest.builder()
+                    .bucket(properties.getBucket())
+                    .key(chave)
+                    .build());
+            s3Client.deleteObject(DeleteObjectRequest.builder()
+                    .bucket(properties.getBucket())
+                    .key(chave)
+                    .build());
+        } catch (SdkException exception) {
+            log.error("Falha ao remover o objeto {} do bucket {}", chave, properties.getBucket(), exception);
+            throw traduzirErro(exception, "remover");
+        }
+    }
+
+    private ResponseStatusException traduzirErro(SdkException exception, String operacao) {
+        if (exception instanceof software.amazon.awssdk.services.s3.model.S3Exception s3Exception) {
+            String codigo = s3Exception.awsErrorDetails() == null ? "" : s3Exception.awsErrorDetails().errorCode();
+            if (s3Exception.statusCode() == 404 || "NoSuchKey".equals(codigo) || "NotFound".equals(codigo)) {
+                return new ResponseStatusException(HttpStatus.NOT_FOUND, "Arquivo nao encontrado.");
+            }
+            if (s3Exception.statusCode() == 403 || "AccessDenied".equals(codigo)) {
+                return new ResponseStatusException(HttpStatus.FORBIDDEN, "Permissao negada pelo S3.");
+            }
+        }
+        return new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                "Falha ao " + operacao + " arquivo no S3.");
+    }
+
     private String montarUrlPublica(String chave) {
         if (StringUtils.hasText(properties.getPublicBaseUrl())) {
             return semBarraFinal(properties.getPublicBaseUrl()) + "/" + chave;
