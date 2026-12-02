@@ -2,7 +2,6 @@ package com.example.cinestream.armazenamento;
 
 import java.io.IOException;
 import java.util.UUID;
-import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ContentDisposition;
@@ -27,8 +26,6 @@ import io.swagger.v3.oas.annotations.Operation;
 public class ArquivoS3Controller {
 
     private static final String PREFIXO = "arquivos/";
-    private static final Set<String> TIPOS_VISUALIZAVEIS = Set.of(
-            "image/png", "image/jpeg", "image/gif", "image/webp", "text/plain", "application/pdf");
     private final ArmazenamentoS3Service armazenamento;
     private final S3Properties properties;
 
@@ -75,28 +72,15 @@ public class ArquivoS3Controller {
     @Operation(summary = "Baixa um arquivo do bucket S3")
     @GetMapping("/{id}")
     public ResponseEntity<byte[]> baixar(@PathVariable UUID id) {
-        return recuperar(id, false);
-    }
-
-    @Operation(summary = "Le ou visualiza um arquivo seguro diretamente no navegador")
-    @GetMapping("/{id}/visualizar")
-    public ResponseEntity<byte[]> visualizar(@PathVariable UUID id) {
-        return recuperar(id, true);
-    }
-
-    private ResponseEntity<byte[]> recuperar(UUID id, boolean visualizar) {
         exigirConfigurado();
         ArmazenamentoS3Service.ArquivoS3 arquivo = armazenamento.baixar(chave(id));
-        MediaType tipo = tipoSeguro(arquivo.contentType());
-        boolean inline = visualizar && TIPOS_VISUALIZAVEIS.contains(tipo.toString().toLowerCase());
         return ResponseEntity.ok()
-                .contentType(tipo)
+                .contentType(tipoSeguro(arquivo.contentType()))
                 .contentLength(arquivo.conteudo().length)
-                .header("Content-Disposition", ContentDisposition.builder(inline ? "inline" : "attachment")
+                .header("Content-Disposition", ContentDisposition.attachment()
                         .filename(id.toString())
                         .build().toString())
                 .header("X-Content-Type-Options", "nosniff")
-                .header("Content-Security-Policy", "sandbox; default-src 'none'")
                 .body(arquivo.conteudo());
     }
 
