@@ -50,7 +50,7 @@ public class ArmazenamentoS3Service {
             s3Client.putObject(request, RequestBody.fromBytes(conteudo));
         } catch (SdkException exception) {
             log.error("Falha ao enviar o objeto {} para o bucket {}", chave, properties.getBucket(), exception);
-            throw traduzirErro(exception, "enviar");
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Falha ao enviar arquivo para o S3");
         }
 
         return montarUrlPublica(chave);
