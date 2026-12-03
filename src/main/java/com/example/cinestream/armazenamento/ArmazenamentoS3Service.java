@@ -11,6 +11,7 @@ import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 
@@ -63,7 +64,23 @@ public class ArmazenamentoS3Service {
             s3Client.deleteObject(request);
         } catch (SdkException exception) {
             log.error("Falha ao remover o objeto {} do bucket {}", chave, properties.getBucket(), exception);
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Falha ao remover arquivo do S3");
+            throw traduzirErro(exception, "remover");
+        }
+    }
+
+    public void removerArquivo(String chave) {
+        try {
+            s3Client.headObject(HeadObjectRequest.builder()
+                    .bucket(properties.getBucket())
+                    .key(chave)
+                    .build());
+            s3Client.deleteObject(DeleteObjectRequest.builder()
+                    .bucket(properties.getBucket())
+                    .key(chave)
+                    .build());
+        } catch (SdkException exception) {
+            log.error("Falha ao remover o objeto {} do bucket {}", chave, properties.getBucket(), exception);
+            throw traduzirErro(exception, "remover");
         }
     }
 
