@@ -12,6 +12,7 @@ import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 @Service
 public class ArmazenamentoS3Service {
@@ -46,7 +47,7 @@ public class ArmazenamentoS3Service {
             s3Client.putObject(request, RequestBody.fromBytes(conteudo));
         } catch (SdkException exception) {
             log.error("Falha ao enviar o objeto {} para o bucket {}", chave, properties.getBucket(), exception);
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Falha ao enviar arquivo para o S3");
+            throw traduzirErro(exception, "enviar");
         }
 
         return montarUrlPublica(chave);
@@ -64,6 +65,20 @@ public class ArmazenamentoS3Service {
             log.error("Falha ao remover o objeto {} do bucket {}", chave, properties.getBucket(), exception);
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Falha ao remover arquivo do S3");
         }
+    }
+
+    protected ResponseStatusException traduzirErro(SdkException exception, String operacao) {
+        if (exception instanceof S3Exception s3Exception) {
+            String codigo = s3Exception.awsErrorDetails() == null ? "" : s3Exception.awsErrorDetails().errorCode();
+            if (s3Exception.statusCode() == 404 || "NoSuchKey".equals(codigo) || "NotFound".equals(codigo)) {
+                return new ResponseStatusException(HttpStatus.NOT_FOUND, "Arquivo nao encontrado.");
+            }
+            if (s3Exception.statusCode() == 403 || "AccessDenied".equals(codigo)) {
+                return new ResponseStatusException(HttpStatus.FORBIDDEN, "Permissao negada pelo S3.");
+            }
+        }
+        return new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                "Falha ao " + operacao + " arquivo no S3.");
     }
 
     private String montarUrlPublica(String chave) {
