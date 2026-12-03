@@ -7,10 +7,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
@@ -83,6 +86,22 @@ public class ArmazenamentoS3Service {
             throw traduzirErro(exception, "remover");
         }
     }
+
+    public ArquivoS3 baixar(String chave) {
+        try {
+            ResponseBytes<GetObjectResponse> objeto = s3Client.getObjectAsBytes(GetObjectRequest.builder()
+                    .bucket(properties.getBucket())
+                    .key(chave)
+                    .build());
+            GetObjectResponse resposta = objeto.response();
+            return new ArquivoS3(objeto.asByteArray(), resposta.contentType());
+        } catch (SdkException exception) {
+            log.error("Falha ao baixar o objeto {} do bucket {}", chave, properties.getBucket(), exception);
+            throw traduzirErro(exception, "baixar");
+        }
+    }
+
+    public record ArquivoS3(byte[] conteudo, String contentType) { }
 
     protected ResponseStatusException traduzirErro(SdkException exception, String operacao) {
         if (exception instanceof S3Exception s3Exception) {
