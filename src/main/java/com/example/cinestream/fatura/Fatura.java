@@ -46,6 +46,7 @@ public class Fatura {
     @JoinColumn(name = "id_status", nullable = false)
     private StatusCobranca statusCobranca;
 
+    // @Version já ativa o bloqueio otimista automaticamente na escrita.
     @Version
     private Integer versao;
 

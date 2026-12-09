@@ -18,7 +18,7 @@ public class AssinanteService extends GenericCrudService<Assinante, Integer> {
         this.repository = repository;
     }
     //CACHE ASIDE
-    @Cacheable("assinantes")
+    @Cacheable(value = "assinantes", key = "'listarComCache'")
     public List<AssinanteResponse> listarComCache() {
         return repository.findAll()
                 .stream()

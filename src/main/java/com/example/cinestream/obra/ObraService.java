@@ -19,7 +19,7 @@ public class ObraService extends GenericCrudService<Obra, Integer> {
     }
 
     //CACHE ASIDE
-    @Cacheable("obra")
+    @Cacheable(value = "obra", key = "'listarComCache'")
     public List<ObraResponse> listarComCache() {
         return repository.findAll()
                 .stream()
