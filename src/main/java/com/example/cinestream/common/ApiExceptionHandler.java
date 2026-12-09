@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -22,6 +24,14 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<Map<String, Object>> handleNotFound(ResourceNotFoundException exception) {
         return buildResponse(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, Object>> handleResponseStatus(ResponseStatusException exception) {
+        HttpStatus status = HttpStatus.resolve(exception.getStatusCode().value());
+        String error = status == null ? "HTTP " + exception.getStatusCode().value() : status.getReasonPhrase();
+        String message = exception.getReason() == null ? error : exception.getReason();
+        return buildResponse(exception.getStatusCode().value(), error, message);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -56,8 +66,8 @@ public class ApiExceptionHandler {
                 "Arquivo maior que o limite configurado para upload.");
     }
 
-    @ExceptionHandler(MultipartException.class)
-    public ResponseEntity<Map<String, Object>> handleMultipart(MultipartException exception) {
+    @ExceptionHandler({MultipartException.class, MissingServletRequestPartException.class})
+    public ResponseEntity<Map<String, Object>> handleMultipart(Exception exception) {
         return buildResponse(HttpStatus.BAD_REQUEST, "Requisicao multipart invalida.");
     }
 
@@ -71,10 +81,14 @@ public class ApiExceptionHandler {
     }
 
     private ResponseEntity<Map<String, Object>> buildResponse(HttpStatus status, String message) {
+        return buildResponse(status.value(), status.getReasonPhrase(), message);
+    }
+
+    private ResponseEntity<Map<String, Object>> buildResponse(int status, String error, String message) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("timestamp", Instant.now());
-        body.put("status", status.value());
-        body.put("error", status.getReasonPhrase());
+        body.put("status", status);
+        body.put("error", error);
         body.put("message", message);
         return ResponseEntity.status(status).body(body);
     }
